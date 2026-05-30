@@ -147,3 +147,42 @@ export const publishMarks = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Failed to publish marks' });
   }
 };
+
+export const getTeacherStudents = async (req: Request, res: Response) => {
+  try {
+    const teacherProfile = await prisma.teacherProfile.findUnique({
+      where: { userId: req.user!.id }
+    });
+
+    if (!teacherProfile) return res.status(404).json({ error: 'Teacher not found' });
+
+    const students = await prisma.studentProfile.findMany({
+      where: { department: teacherProfile.department },
+      include: { user: true }
+    });
+
+    res.json(students);
+  } catch (error) {
+    res.status(500).json({ error: 'Server error fetching students' });
+  }
+};
+
+export const submitBatchAttendance = async (req: Request, res: Response) => {
+  try {
+    const { date, records } = req.body; // records: { studentId: string, status: 'PRESENT' | 'ABSENT' }[]
+    
+    const attendanceData = records.map((record: any) => ({
+      studentId: record.studentId,
+      status: record.status,
+      date: new Date(date)
+    }));
+
+    await prisma.attendance.createMany({
+      data: attendanceData
+    });
+
+    res.json({ success: true, message: `Marked attendance for ${records.length} students` });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to submit batch attendance' });
+  }
+};
