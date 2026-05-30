@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  role      String
+  firstName String
+  lastName  String
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Role specific relations
+  studentProfile StudentProfile?
+  teacherProfile TeacherProfile?
+  parentProfile  ParentProfile?
+}
+
+model StudentProfile {
+  id           String @id @default(uuid())
+  userId       String @unique
+  user         User   @relation(fields: [userId], references: [id])
+  rollNumber   String @unique
+  department   String
+  year         Int
+  section      String
+  
+  // Relationships
+  attendances  Attendance[]
+  assignments  AssignmentSubmission[]
+  fees         FeeRecord[]
+  parentId     String?
+  parent       ParentProfile? @relation(fields: [parentId], references: [id])
+}
+
+model TeacherProfile {
+  id         String @id @default(uuid())
+  userId     String @unique
+  user       User   @relation(fields: [userId], references: [id])
+  department String
+  designation String
+}
+
+model ParentProfile {
+  id         String @id @default(uuid())
+  userId     String @unique
+  user       User   @relation(fields: [userId], references: [id])
+  
+  children   StudentProfile[]
+}
+
+model Attendance {
+  id        String   @id @default(uuid())
+  date      DateTime
+  status    String   // PRESENT, ABSENT, LEAVE
+  studentId String
+  student   StudentProfile @relation(fields: [studentId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Assignment {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  dueDate     DateTime
+  department  String
+  year        Int
+  section     String
+  createdAt   DateTime @default(now())
+  
+  submissions AssignmentSubmission[]
+}
+
+model AssignmentSubmission {
+  id           String     @id @default(uuid())
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  studentId    String
+  student      StudentProfile @relation(fields: [studentId], references: [id])
+  fileUrl      String?
+  grade        String?
+  submittedAt  DateTime   @default(now())
+}
+
+model FeeRecord {
+  id          String   @id @default(uuid())
+  studentId   String
+  student     StudentProfile @relation(fields: [studentId], references: [id])
+  amount      Float
+  dueDate     DateTime
+  status      String   // PENDING, PAID, OVERDUE
+  createdAt   DateTime @default(now())
+}
