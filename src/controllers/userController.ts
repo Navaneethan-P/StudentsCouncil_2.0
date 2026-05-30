@@ -60,3 +60,70 @@ export const getAllUsers = async (req: AuthRequest, res: Response) => {
     res.status(500).json({ error: 'Internal server error.' });
   }
 };
+
+export const getAdminStats = async (req: AuthRequest, res: Response) => {
+  try {
+    const totalUsers = await prisma.user.count();
+    res.json({
+      totalUsers,
+      systemHealth: "99.9%"
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch admin stats' });
+  }
+};
+
+export const getHodStaff = async (req: AuthRequest, res: Response) => {
+  try {
+    const hod = await prisma.hodProfile.findUnique({ where: { userId: req.user!.id } });
+    if (!hod) return res.status(404).json({ error: 'HOD profile not found' });
+
+    const staff = await prisma.teacherProfile.findMany({
+      where: { department: hod.department },
+      include: { user: { select: { firstName: true, lastName: true, email: true } } }
+    });
+
+    res.json(staff);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch HOD staff' });
+  }
+};
+
+export const getParentChildrenInfo = async (req: AuthRequest, res: Response) => {
+  try {
+    const parent = await prisma.parentProfile.findUnique({
+      where: { userId: req.user!.id },
+      include: {
+        children: {
+          include: {
+            user: { select: { firstName: true, lastName: true } },
+            fees: { where: { status: 'PENDING' } },
+            semesterResults: { orderBy: { semester: 'desc' }, take: 1 },
+            attendances: true
+          }
+        }
+      }
+    });
+
+    if (!parent) return res.status(404).json({ error: 'Parent profile not found' });
+
+    const processedChildren = parent.children.map(child => {
+      const totalDays = child.attendances.length;
+      const presentDays = child.attendances.filter(a => a.status === 'PRESENT').length;
+      const attendancePercentage = totalDays > 0 ? ((presentDays / totalDays) * 100).toFixed(0) : 0;
+      
+      return {
+        id: child.id,
+        name: `${child.user.firstName} ${child.user.lastName}`,
+        department: child.department,
+        attendancePercentage,
+        pendingFees: child.fees,
+        latestResult: child.semesterResults[0] || null
+      };
+    });
+
+    res.json(processedChildren);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch children info' });
+  }
+};
