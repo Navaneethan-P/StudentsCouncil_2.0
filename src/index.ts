@@ -11,6 +11,8 @@ import academicRoutes from './routes/academicRoutes';
 import canteenRoutes from './routes/canteenRoutes';
 import feedRoutes from './routes/feedRoutes';
 import voteRoutes from './routes/voteRoutes';
+import paymentRoutes from './routes/paymentRoutes';
+import uploadRoutes from './routes/uploadRoutes';
 
 dotenv.config();
 
@@ -37,6 +39,8 @@ app.use('/api/academic', academicRoutes);
 app.use('/api/canteen', canteenRoutes);
 app.use('/api/feed', feedRoutes);
 app.use('/api/vote', voteRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/upload', uploadRoutes);
 
 io.on('connection', (socket) => {
   console.log('New client connected:', socket.id);

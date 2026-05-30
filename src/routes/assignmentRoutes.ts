@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { createAssignment, getAssignments } from '../controllers/assignmentController';
 import { authenticateToken, requireRole } from '../middleware/auth';
+import { getAssignments, submitAssignment } from '../controllers/assignmentController';
 
 const router = Router();
 
 router.use(authenticateToken);
 
-router.post('/', requireRole(['TEACHER', 'ADMIN']), createAssignment);
-router.get('/', getAssignments);
+router.get('/', requireRole(['STUDENT', 'TEACHER']), getAssignments);
+router.post('/submit', requireRole(['STUDENT']), submitAssignment);
 
 export default router;

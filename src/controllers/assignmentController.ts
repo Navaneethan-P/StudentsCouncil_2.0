@@ -1,37 +1,46 @@
-import { Response } from 'express';
-import { prisma } from '../index';
-import { AuthRequest } from '../middleware/auth';
+import { Request, Response } from 'express';
+import { PrismaClient } from '@prisma/client';
 
-// Teacher creates an assignment
-export const createAssignment = async (req: AuthRequest, res: Response) => {
-  const { title, description, dueDate, department, year, section } = req.body;
+const prisma = new PrismaClient();
 
+export const getAssignments = async (req: Request, res: Response) => {
   try {
-    const assignment = await prisma.assignment.create({
-      data: {
-        title,
-        description,
-        dueDate: new Date(dueDate),
-        department,
-        year,
-        section,
-      },
-    });
+    const userRole = req.user!.role;
+    const userId = req.user!.id;
 
-    res.status(201).json({ message: 'Assignment created', assignment });
+    if (userRole === 'STUDENT') {
+      const student = await prisma.studentProfile.findUnique({ where: { userId } });
+      if (!student) return res.status(404).json({ error: 'Profile not found' });
+
+      const assignments = await prisma.assignment.findMany({
+        where: { department: student.department, year: student.year, section: student.section },
+        include: { submissions: { where: { studentId: student.id } } }
+      });
+      return res.json(assignments);
+    }
+    res.status(403).json({ error: 'Unauthorized' });
   } catch (error) {
-    res.status(500).json({ error: 'Internal server error.' });
+    res.status(500).json({ error: 'Server error' });
   }
 };
 
-// Students get their assignments
-export const getAssignments = async (req: AuthRequest, res: Response) => {
+export const submitAssignment = async (req: Request, res: Response) => {
   try {
-    const assignments = await prisma.assignment.findMany({
-      orderBy: { dueDate: 'asc' },
+    const { assignmentId, fileUrl } = req.body;
+    const student = await prisma.studentProfile.findUnique({ where: { userId: req.user!.id } });
+    
+    if (!student) return res.status(404).json({ error: 'Student profile not found' });
+
+    const submission = await prisma.assignmentSubmission.create({
+      data: {
+        assignmentId,
+        studentId: student.id,
+        fileUrl
+      }
     });
-    res.json(assignments);
+
+    res.json(submission);
   } catch (error) {
-    res.status(500).json({ error: 'Internal server error.' });
+    res.status(500).json({ error: 'Failed to submit assignment' });
   }
 };
