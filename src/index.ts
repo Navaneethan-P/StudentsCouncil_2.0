@@ -1,4 +1,6 @@
 import express from 'express';
+import { createServer } from 'http';
+import { Server } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
@@ -13,6 +15,14 @@ import voteRoutes from './routes/voteRoutes';
 dotenv.config();
 
 const app = express();
+const httpServer = createServer(app);
+const io = new Server(httpServer, {
+  cors: { origin: '*' }
+});
+
+// Make io accessible to routes via req.app.get('io')
+app.set('io', io);
+
 const prisma = new PrismaClient();
 const PORT = process.env.PORT || 3000;
 
@@ -28,14 +38,27 @@ app.use('/api/canteen', canteenRoutes);
 app.use('/api/feed', feedRoutes);
 app.use('/api/vote', voteRoutes);
 
-// Basic health check endpoint
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'healthy', timestamp: new Date() });
+io.on('connection', (socket) => {
+  console.log('New client connected:', socket.id);
+  
+  // Real-time Canteen Orders
+  socket.on('join_canteen', () => {
+    socket.join('canteen_orders');
+    console.log('Client joined canteen_orders room');
+  });
+
+  socket.on('disconnect', () => {
+    console.log('Client disconnected:', socket.id);
+  });
 });
 
-// Start server
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
+// Basic health check endpoint
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+httpServer.listen(PORT, () => {
+  console.log(`Server is running on port ${PORT}`);
 });
 
 export { prisma };

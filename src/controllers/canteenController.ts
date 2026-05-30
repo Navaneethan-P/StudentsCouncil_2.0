@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { Server } from 'socket.io';
 
 const prisma = new PrismaClient();
 
