@@ -43,6 +43,7 @@ async function main() {
         }
       }
     },
+    include: { studentProfile: true }
   });
 
   // 3. Parent (Prakash)
@@ -58,7 +59,7 @@ async function main() {
       parentProfile: {
         create: {
           children: {
-            connect: { id: studentUser.studentProfile?.id }
+            connect: [{ id: studentUser.studentProfile!.id }]
           }
         }
       }
