@@ -40,3 +40,17 @@ export const requireRole = (roles: string[]) => {
     next();
   };
 };
+
+export const isHod = (req: AuthRequest, res: Response, next: NextFunction) => {
+  if (req.user?.role !== 'ADMIN' && req.user?.role !== 'HOD') {
+    return res.status(403).json({ error: 'Require HOD role' });
+  }
+  next();
+};
+
+export const isCanteen = (req: AuthRequest, res: Response, next: NextFunction) => {
+  if (req.user?.role !== 'ADMIN' && req.user?.role !== 'CANTEEN') {
+    return res.status(403).json({ error: 'Require Canteen role' });
+  }
+  next();
+};

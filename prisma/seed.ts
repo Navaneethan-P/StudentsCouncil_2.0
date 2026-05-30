@@ -7,37 +7,37 @@ dotenv.config();
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('🌱 Seeding database with default users...');
+  console.log('🌱 Seeding Adhi College ERP database...');
 
   const password = await bcrypt.hash('password123', 10);
 
-  // 1. Create Admin
+  // 1. Admin
   const admin = await prisma.user.upsert({
-    where: { email: 'admin@acet.edu' },
+    where: { email: 'admin.navaneethan@adhi.edu.in' },
     update: {},
     create: {
-      email: 'admin@acet.edu',
+      email: 'admin.navaneethan@adhi.edu.in',
       password,
       role: 'ADMIN',
-      firstName: 'College',
-      lastName: 'Admin',
+      firstName: 'Navaneethan',
+      lastName: 'P',
     },
   });
 
-  // 2. Create Student
+  // 2. Student (Navaneethan P - IT, 3rd year)
   const studentUser = await prisma.user.upsert({
-    where: { email: 'student@acet.edu' },
+    where: { email: 'navaneethan.it@adhi.edu.in' },
     update: {},
     create: {
-      email: 'student@acet.edu',
+      email: 'navaneethan.it@adhi.edu.in',
       password,
       role: 'STUDENT',
-      firstName: 'John',
-      lastName: 'Doe',
+      firstName: 'Navaneethan',
+      lastName: 'P',
       studentProfile: {
         create: {
-          rollNumber: 'CS2023001',
-          department: 'Computer Science',
+          rollNumber: 'IT2023001',
+          department: 'IT',
           year: 3,
           section: 'A',
         }
@@ -45,37 +45,77 @@ async function main() {
     },
   });
 
-  // 3. Create Teacher
-  const teacherUser = await prisma.user.upsert({
-    where: { email: 'teacher@acet.edu' },
+  // 3. Parent (Prakash)
+  const parentUser = await prisma.user.upsert({
+    where: { email: 'prakash.parent@adhi.edu.in' },
     update: {},
     create: {
-      email: 'teacher@acet.edu',
+      email: 'prakash.parent@adhi.edu.in',
       password,
-      role: 'TEACHER',
-      firstName: 'Jane',
-      lastName: 'Smith',
-      teacherProfile: {
+      role: 'PARENT',
+      firstName: 'Prakash',
+      lastName: '',
+      parentProfile: {
         create: {
-          department: 'Computer Science',
-          designation: 'Associate Professor',
+          children: {
+            connect: { id: studentUser.studentProfile?.id }
+          }
         }
       }
     },
   });
 
-  // 4. Create Parent
-  const parentUser = await prisma.user.upsert({
-    where: { email: 'parent@acet.edu' },
+  // 4. HOD (Banupriya - IT)
+  const hodUser = await prisma.user.upsert({
+    where: { email: 'banupriya.hod@adhi.edu.in' },
     update: {},
     create: {
-      email: 'parent@acet.edu',
+      email: 'banupriya.hod@adhi.edu.in',
       password,
-      role: 'PARENT',
-      firstName: 'Robert',
-      lastName: 'Doe',
-      parentProfile: {
-        create: {}
+      role: 'HOD',
+      firstName: 'Banupriya',
+      lastName: '',
+      hodProfile: {
+        create: {
+          department: 'IT',
+        }
+      }
+    },
+  });
+
+  // 5. Teacher (Vinoth - Cybersecurity)
+  const teacherUser = await prisma.user.upsert({
+    where: { email: 'vinoth.cyber@adhi.edu.in' },
+    update: {},
+    create: {
+      email: 'vinoth.cyber@adhi.edu.in',
+      password,
+      role: 'TEACHER',
+      firstName: 'Vinoth',
+      lastName: '',
+      teacherProfile: {
+        create: {
+          department: 'Cybersecurity',
+          designation: 'Assistant Professor',
+        }
+      }
+    },
+  });
+
+  // 6. Canteen (Kathir)
+  const canteenUser = await prisma.user.upsert({
+    where: { email: 'kathir.canteen@adhi.edu.in' },
+    update: {},
+    create: {
+      email: 'kathir.canteen@adhi.edu.in',
+      password,
+      role: 'CANTEEN',
+      firstName: 'Kathir',
+      lastName: '',
+      canteenProfile: {
+        create: {
+          isOpen: true,
+        }
       }
     },
   });
@@ -83,10 +123,12 @@ async function main() {
   console.log('✅ Default users created!');
   console.log('-------------------------');
   console.log('Logins (Password for all is: password123)');
-  console.log('Admin: admin@acet.edu');
-  console.log('Student: student@acet.edu');
-  console.log('Teacher: teacher@acet.edu');
-  console.log('Parent: parent@acet.edu');
+  console.log('Admin: admin.navaneethan@adhi.edu.in');
+  console.log('Student: navaneethan.it@adhi.edu.in');
+  console.log('Parent: prakash.parent@adhi.edu.in');
+  console.log('HOD: banupriya.hod@adhi.edu.in');
+  console.log('Teacher: vinoth.cyber@adhi.edu.in');
+  console.log('Canteen: kathir.canteen@adhi.edu.in');
 }
 
 main()

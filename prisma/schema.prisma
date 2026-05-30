@@ -11,7 +11,7 @@ model User {
   id        String   @id @default(uuid())
   email     String   @unique
   password  String
-  role      String
+  role      String   // STUDENT, TEACHER, PARENT, ADMIN, HOD, CANTEEN
   firstName String
   lastName  String
   phone     String?
@@ -22,12 +22,34 @@ model User {
   studentProfile StudentProfile?
   teacherProfile TeacherProfile?
   parentProfile  ParentProfile?
+  hodProfile     HodProfile?
+  canteenProfile CanteenProfile?
+
+  // Authored Posts
+  authoredPosts Post[]
+
+  // Votes
+  votesCast VoteCast[]
+}
+
+model HodProfile {
+  id         String @id @default(uuid())
+  userId     String @unique
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department String
+}
+
+model CanteenProfile {
+  id         String @id @default(uuid())
+  userId     String @unique
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isOpen     Boolean @default(true)
 }
 
 model StudentProfile {
   id           String @id @default(uuid())
   userId       String @unique
-  user         User   @relation(fields: [userId], references: [id])
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   rollNumber   String @unique
   department   String
   year         Int
@@ -37,6 +59,7 @@ model StudentProfile {
   attendances  Attendance[]
   assignments  AssignmentSubmission[]
   fees         FeeRecord[]
+  semesterResults SemesterResult[]
   parentId     String?
   parent       ParentProfile? @relation(fields: [parentId], references: [id])
 }
@@ -44,7 +67,7 @@ model StudentProfile {
 model TeacherProfile {
   id         String @id @default(uuid())
   userId     String @unique
-  user       User   @relation(fields: [userId], references: [id])
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   department String
   designation String
 }
@@ -52,7 +75,7 @@ model TeacherProfile {
 model ParentProfile {
   id         String @id @default(uuid())
   userId     String @unique
-  user       User   @relation(fields: [userId], references: [id])
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   
   children   StudentProfile[]
 }
@@ -62,7 +85,7 @@ model Attendance {
   date      DateTime
   status    String   // PRESENT, ABSENT, LEAVE
   studentId String
-  student   StudentProfile @relation(fields: [studentId], references: [id])
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 }
 
@@ -74,6 +97,7 @@ model Assignment {
   department  String
   year        Int
   section     String
+  teacherId   String
   createdAt   DateTime @default(now())
   
   submissions AssignmentSubmission[]
@@ -82,20 +106,158 @@ model Assignment {
 model AssignmentSubmission {
   id           String     @id @default(uuid())
   assignmentId String
-  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   studentId    String
-  student      StudentProfile @relation(fields: [studentId], references: [id])
+  student      StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
   fileUrl      String?
   grade        String?
   submittedAt  DateTime   @default(now())
 }
 
+model SemesterResult {
+  id           String @id @default(uuid())
+  studentId    String
+  student      StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  semester     Int
+  gpa          Float
+  cgpa         Float
+  totalCredits Int
+  earnedCredits Int
+  status       String // PASS, FAIL
+  createdAt    DateTime @default(now())
+  
+  marks        SubjectMark[]
+}
+
+model SubjectMark {
+  id               String @id @default(uuid())
+  semesterResultId String
+  semesterResult   SemesterResult @relation(fields: [semesterResultId], references: [id], onDelete: Cascade)
+  subjectCode      String
+  subjectName      String
+  credits          Int
+  internalMark     Float
+  externalMark     Float
+  totalMark        Float
+  grade            String // O, A+, A, B+, B, C, U
+  result           String // PASS, FAIL
+}
+
+model TimetableEntry {
+  id          String @id @default(uuid())
+  department  String
+  year        Int
+  section     String
+  dayOfWeek   Int    // 1-5 (Mon-Fri)
+  period      Int    // 1-8
+  subjectCode String
+  subjectName String
+  teacherName String
+}
+
+model CanteenItem {
+  id          String @id @default(uuid())
+  name        String
+  description String?
+  price       Float
+  quantity    Int
+  imageUrl    String?
+  isAvailable Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  orderItems  CanteenOrderItem[]
+}
+
+model CanteenOrder {
+  id          String @id @default(uuid())
+  userId      String // Buyer ID
+  totalAmount Float
+  status      String // PENDING, COMPLETED, CANCELLED
+  createdAt   DateTime @default(now())
+  
+  items       CanteenOrderItem[]
+}
+
+model CanteenOrderItem {
+  id             String @id @default(uuid())
+  canteenOrderId String
+  order          CanteenOrder @relation(fields: [canteenOrderId], references: [id], onDelete: Cascade)
+  canteenItemId  String
+  item           CanteenItem @relation(fields: [canteenItemId], references: [id])
+  quantity       Int
+  priceAtTime    Float
+}
+
 model FeeRecord {
   id          String   @id @default(uuid())
   studentId   String
-  student     StudentProfile @relation(fields: [studentId], references: [id])
+  student     StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title       String
   amount      Float
   dueDate     DateTime
   status      String   // PENDING, PAID, OVERDUE
   createdAt   DateTime @default(now())
+  
+  payments    PaymentTransaction[]
+}
+
+model PaymentTransaction {
+  id          String @id @default(uuid())
+  feeRecordId String
+  feeRecord   FeeRecord @relation(fields: [feeRecordId], references: [id], onDelete: Cascade)
+  amountPaid  Float
+  paymentDate DateTime @default(now())
+  method      String // UPI, CARD, CASH
+  referenceId String?
+}
+
+model Post {
+  id          String @id @default(uuid())
+  title       String
+  content     String
+  category    String // PUBLIC, PRIVATE
+  targetRole  String? // Null for PUBLIC, or 'STUDENT', 'TEACHER', etc.
+  targetDept  String? // Optional filter
+  authorId    String
+  author      User   @relation(fields: [authorId], references: [id])
+  createdAt   DateTime @default(now())
+}
+
+model VoteCampaign {
+  id          String @id @default(uuid())
+  title       String
+  description String
+  targetRole  String // Who can vote (e.g. STUDENT)
+  startDate   DateTime
+  endDate     DateTime
+  isActive    Boolean @default(true)
+  createdAt   DateTime @default(now())
+  
+  candidates  VoteCandidate[]
+  votes       VoteCast[]
+}
+
+model VoteCandidate {
+  id             String @id @default(uuid())
+  campaignId     String
+  campaign       VoteCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  candidateName  String
+  candidateRole  String // e.g. TEACHER, STUDENT
+  description    String?
+  
+  votes          VoteCast[]
+}
+
+model VoteCast {
+  id             String @id @default(uuid())
+  campaignId     String
+  campaign       VoteCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  candidateId    String
+  candidate      VoteCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  voterId        String
+  voter          User @relation(fields: [voterId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+
+  @@unique([campaignId, voterId]) // One vote per campaign per user
 }

@@ -1,0 +1,149 @@
+import { Request, Response } from 'express';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+// Calculate GPA based on Adhi College grade system
+const calculateGPA = (marks: any[]) => {
+  let totalCredits = 0;
+  let earnedPoints = 0;
+
+  marks.forEach((mark) => {
+    let gradePoint = 0;
+    switch (mark.grade) {
+      case 'O': gradePoint = 10; break;
+      case 'A+': gradePoint = 9; break;
+      case 'A': gradePoint = 8; break;
+      case 'B+': gradePoint = 7; break;
+      case 'B': gradePoint = 6; break;
+      case 'C': gradePoint = 5; break;
+      case 'U': gradePoint = 0; break; // Fail
+    }
+    totalCredits += mark.credits;
+    if (gradePoint > 0) {
+      earnedPoints += (gradePoint * mark.credits);
+    }
+  });
+
+  return totalCredits > 0 ? (earnedPoints / totalCredits).toFixed(2) : '0.00';
+};
+
+export const getSemesterResults = async (req: Request, res: Response) => {
+  try {
+    const studentProfile = await prisma.studentProfile.findUnique({
+      where: { userId: req.user!.id }
+    });
+
+    if (!studentProfile) return res.status(404).json({ error: 'Student not found' });
+
+    const results = await prisma.semesterResult.findMany({
+      where: { studentId: studentProfile.id },
+      include: { marks: true },
+      orderBy: { semester: 'asc' }
+    });
+
+    res.json(results);
+  } catch (error) {
+    res.status(500).json({ error: 'Server error' });
+  }
+};
+
+export const getTimetable = async (req: Request, res: Response) => {
+  try {
+    const studentProfile = await prisma.studentProfile.findUnique({
+      where: { userId: req.user!.id }
+    });
+
+    if (!studentProfile) return res.status(404).json({ error: 'Student not found' });
+
+    const timetable = await prisma.timetableEntry.findMany({
+      where: {
+        department: studentProfile.department,
+        year: studentProfile.year,
+        section: studentProfile.section
+      },
+      orderBy: [
+        { dayOfWeek: 'asc' },
+        { period: 'asc' }
+      ]
+    });
+
+    res.json(timetable);
+  } catch (error) {
+    res.status(500).json({ error: 'Server error' });
+  }
+};
+
+export const publishMarks = async (req: Request, res: Response) => {
+  try {
+    const { studentId, semester, marks } = req.body;
+    
+    // Marks array: [{ subjectCode, subjectName, credits, internalMark, externalMark }]
+    let totalCredits = 0;
+    let earnedCredits = 0;
+    let hasFailed = false;
+
+    const processedMarks = marks.map((m: any) => {
+      const totalMark = m.internalMark + m.externalMark;
+      let grade = 'U';
+      let result = 'FAIL';
+
+      if (totalMark >= 90) grade = 'O';
+      else if (totalMark >= 80) grade = 'A+';
+      else if (totalMark >= 70) grade = 'A';
+      else if (totalMark >= 60) grade = 'B+';
+      else if (totalMark >= 50) grade = 'B';
+      else if (totalMark >= 45) grade = 'C';
+
+      if (grade !== 'U') {
+        result = 'PASS';
+        earnedCredits += m.credits;
+      } else {
+        hasFailed = true;
+      }
+      
+      totalCredits += m.credits;
+
+      return {
+        ...m,
+        totalMark,
+        grade,
+        result
+      };
+    });
+
+    const gpa = calculateGPA(processedMarks);
+    
+    // Simplistic CGPA logic (just averaging GPAs for now)
+    const previousSemesters = await prisma.semesterResult.findMany({
+      where: { studentId, semester: { lt: semester } }
+    });
+    
+    let cgpa = parseFloat(gpa as string);
+    if (previousSemesters.length > 0) {
+      const totalGpa = previousSemesters.reduce((acc, sem) => acc + sem.gpa, 0) + cgpa;
+      cgpa = parseFloat((totalGpa / (previousSemesters.length + 1)).toFixed(2));
+    }
+
+    const semesterResult = await prisma.semesterResult.create({
+      data: {
+        studentId,
+        semester,
+        gpa: parseFloat(gpa as string),
+        cgpa,
+        totalCredits,
+        earnedCredits,
+        status: hasFailed ? 'FAIL' : 'PASS',
+        marks: {
+          create: processedMarks
+        }
+      },
+      include: { marks: true }
+    });
+
+    res.json(semesterResult);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to publish marks' });
+  }
+};
