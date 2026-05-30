@@ -54,3 +54,15 @@ export const toggleCanteenStatus = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Failed to update status' });
   }
 };
+
+export const deleteCanteenItem = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    await prisma.canteenItem.delete({
+      where: { id }
+    });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete item' });
+  }
+};

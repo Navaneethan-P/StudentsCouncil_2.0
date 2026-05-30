@@ -1,16 +1,14 @@
 import { Router } from 'express';
-import { authenticateToken, requireRole, isCanteen } from '../middleware/auth';
-import { getCanteenItems, addCanteenItem, toggleCanteenStatus } from '../controllers/canteenController';
+import { authenticateToken, requireRole } from '../middleware/auth';
+import { getCanteenItems, addCanteenItem, toggleCanteenStatus, deleteCanteenItem } from '../controllers/canteenController';
 
 const router = Router();
 
 router.use(authenticateToken);
 
-// All users can see canteen menu
 router.get('/items', getCanteenItems);
-
-// Only Canteen staff can manage inventory
-router.post('/items', isCanteen, addCanteenItem);
-router.post('/status', isCanteen, toggleCanteenStatus);
+router.post('/items', requireRole(['CANTEEN', 'ADMIN']), addCanteenItem);
+router.delete('/items/:id', requireRole(['CANTEEN', 'ADMIN']), deleteCanteenItem);
+router.post('/toggle-status', requireRole(['CANTEEN', 'ADMIN']), toggleCanteenStatus);
 
 export default router;
