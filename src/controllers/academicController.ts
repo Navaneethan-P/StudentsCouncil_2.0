@@ -186,3 +186,33 @@ export const submitBatchAttendance = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Failed to submit batch attendance' });
   }
 };
+
+export const getStudentStats = async (req: Request, res: Response) => {
+  try {
+    const student = await prisma.studentProfile.findUnique({
+      where: { userId: req.user!.id },
+      include: {
+        user: true,
+        semesterResults: { orderBy: { semester: 'desc' }, take: 1 },
+        attendances: true
+      }
+    });
+
+    if (!student) return res.status(404).json({ error: 'Student not found' });
+
+    const totalDays = student.attendances.length;
+    const presentDays = student.attendances.filter(a => a.status === 'PRESENT').length;
+    const attendancePercentage = totalDays > 0 ? ((presentDays / totalDays) * 100).toFixed(0) : 0;
+    
+    res.json({
+      name: `${student.user.firstName} ${student.user.lastName}`,
+      department: student.department,
+      year: student.year,
+      rollNumber: student.rollNumber,
+      cgpa: student.semesterResults.length > 0 ? student.semesterResults[0].cgpa : 0,
+      attendancePercentage
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch student stats' });
+  }
+};

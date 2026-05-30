@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { authenticateToken, requireRole, isHod } from '../middleware/auth';
-import { getSemesterResults, getTimetable, publishMarks, getTeacherStudents, submitBatchAttendance } from '../controllers/academicController';
+import { authenticateToken, requireRole } from '../middleware/auth';
+import { getSemesterResults, getTimetable, publishMarks, getTeacherStudents, submitBatchAttendance, getStudentStats } from '../controllers/academicController';
 
 const router = Router();
 
@@ -9,6 +9,7 @@ router.use(authenticateToken);
 // Students and Parents can view marks
 router.get('/marks', requireRole(['STUDENT', 'PARENT']), getSemesterResults);
 router.get('/timetable', requireRole(['STUDENT', 'TEACHER', 'HOD']), getTimetable);
+router.get('/student/stats', requireRole(['STUDENT']), getStudentStats);
 
 // HODs and Teachers can publish marks
 router.post('/marks/publish', requireRole(['HOD', 'TEACHER']), publishMarks);
